@@ -1,0 +1,8 @@
+node_modules
+dist
+.DS_Store
+.env
+.env.*
+.n8n
+!.env.example
+!frontend/.env

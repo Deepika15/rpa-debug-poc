@@ -1,0 +1,18 @@
+timestamp,runId,correlationId,step,severity,errorCode,message,durationMs
+2026-05-08T09:00:00.120+08:00,RUN-20260508-0001,INV-000451,Initialize,INFO,,Loaded config: timeout_submit=20000ms; baseUrl=http://finance-app.internal.local,95
+2026-05-08T09:00:01.010+08:00,RUN-20260508-0001,INV-000451,Acquire Work,INFO,,Dequeued item from INV_Q,210
+2026-05-08T09:00:03.444+08:00,RUN-20260508-0001,INV-000451,Parse Invoice,INFO,,Parsed fields: supplier=ACME PTE LTD; invNo=ACM-77331; date=2026-05-06; ccy=SGD; amount=1820.50,1180
+2026-05-08T09:00:05.902+08:00,RUN-20260508-0001,INV-000451,Login to Finance,INFO,,Navigated to login page,780
+2026-05-08T09:00:09.310+08:00,RUN-20260508-0001,INV-000451,Login to Finance,ERROR,E2002,UI selector not found: txtUser (username input). Candidate selectors tried: txtUser, txtUname, userField,2200
+2026-05-08T09:00:09.420+08:00,RUN-20260508-0001,INV-000451,Exception Handling,ERROR,E2002,Captured screenshot to \\fileserver\\rpa\\screenshots\\RUN-20260508-0001.png; failing fast per SDD,350
+2026-05-08T09:15:00.000+08:00,RUN-20260508-0002,INV-000452,Initialize,INFO,,Loaded config: timeout_submit=20000ms; baseUrl=http://finance-app.internal.local,90
+2026-05-08T09:15:01.150+08:00,RUN-20260508-0002,INV-000452,Acquire Work,INFO,,Dequeued item from INV_Q,205
+2026-05-08T09:15:04.220+08:00,RUN-20260508-0002,INV-000452,Parse Invoice,WARN,,Currency validation warning: currency=SGD is valid but supplier profile missing ccy preference,1260
+2026-05-08T09:15:06.680+08:00,RUN-20260508-0002,INV-000452,Login to Finance,INFO,,Authenticated successfully,2400
+2026-05-08T09:15:10.110+08:00,RUN-20260508-0002,INV-000452,Post Invoice,INFO,,Entered invoice fields and clicked Submit,3100
+2026-05-08T09:15:30.450+08:00,RUN-20260508-0002,INV-000452,Post Invoice,ERROR,E3003,Timeout waiting for confirmation banner after Submit (waited 20000ms). Possible latency or UI change.,20350
+2026-05-08T09:15:31.900+08:00,RUN-20260508-0002,INV-000452,Exception Handling,ERROR,E3003,Verified Finance history: invoice not found; marking as exception; recommended increase wait/verify submit action,1520
+2026-05-08T09:30:00.000+08:00,RUN-20260508-0003,INV-000453,Initialize,INFO,,Loaded config: timeout_submit=20000ms; baseUrl=http://finance-app.internal.local,88
+2026-05-08T09:30:01.002+08:00,RUN-20260508-0003,INV-000453,Acquire Work,INFO,,Dequeued item from INV_Q,200
+2026-05-08T09:30:03.900+08:00,RUN-20260508-0003,INV-000453,Parse Invoice,ERROR,E0005,Missing required field: invoice number (OCR confidence low). Supplier=GLOBAL TRADERS; amount=990.00,1400
+2026-05-08T09:30:04.100+08:00,RUN-20260508-0003,INV-000453,Exception Handling,ERROR,E0005,Sent item to exceptions folder and updated queue status=DataIssue,600

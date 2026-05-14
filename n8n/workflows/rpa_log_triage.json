@@ -1,0 +1,154 @@
+{
+  "name": "rpa-log-triage",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rpa-log-triage",
+        "responseMode": "responseNode",
+        "options": {
+          "binaryData": true
+        }
+      },
+      "id": "Webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        300,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\n\nfunction binaryToText(bin) {\n  if (!bin || !bin.data) return null;\n  const buf = Buffer.from(bin.data, 'base64');\n  return buf.toString('utf8');\n}\n\nfunction safePreview(text, maxChars) {\n  if (!text) return null;\n  if (text.length <= maxChars) return text;\n  return text.slice(0, maxChars) + `\\n\\n[TRUNCATED: ${text.length - maxChars} chars]`;\n}\n\nconst csvBin = item.binary?.csv;\nconst sddBin = item.binary?.sdd;\nconst bpBin = item.binary?.bprelease;\n\nconst csvText = safePreview(binaryToText(csvBin), 120000);\n\nlet sddText = null;\nlet sddNotes = null;\nif (sddBin?.fileName) {\n  const lower = String(sddBin.fileName).toLowerCase();\n  if (lower.endsWith('.txt') || lower.endsWith('.md') || lower.endsWith('.csv')) {\n    sddText = safePreview(binaryToText(sddBin), 120000);\n  } else {\n    sddNotes = `SDD provided (${sddBin.fileName}) but not parsed in this POC. For best results upload .txt/.md.`;\n  }\n}\n\nconst out = {\n  inputs: {\n    csv: {\n      fileName: csvBin?.fileName ?? null,\n      mimeType: csvBin?.mimeType ?? null,\n      size: csvBin?.fileSize ?? null,\n      text: csvText,\n    },\n    bprelease: bpBin ? {\n      fileName: bpBin.fileName ?? null,\n      mimeType: bpBin.mimeType ?? null,\n      size: bpBin.fileSize ?? null,\n      note: 'bprelease is accepted; deep parsing is not implemented in this POC. Use log correlation + SDD context.',\n    } : null,\n    sdd: sddBin ? {\n      fileName: sddBin.fileName ?? null,\n      mimeType: sddBin.mimeType ?? null,\n      size: sddBin.fileSize ?? null,\n      text: sddText,\n      note: sddNotes,\n    } : null\n  }\n};\n\nif (!out.inputs.csv.text) {\n  throw new Error('Missing CSV text (csv upload required)');\n}\n\nreturn [{ json: out }];"
+      },
+      "id": "PrepareInputs",
+      "name": "Prepare Inputs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        540,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/responses",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.OPENAI_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  model: 'gpt-5.5',\n  reasoning: {\n    effort: 'low'\n  },\n  text: {\n    format: {\n      type: 'json_schema',\n      name: 'rpa_log_triage_result',\n      strict: true,\n      schema: {\n            \"type\": \"object\",\n            \"additionalProperties\": false,\n            \"properties\": {\n                  \"summary\": {\n                        \"type\": \"string\"\n                  },\n                  \"stage\": {\n                        \"type\": \"object\",\n                        \"additionalProperties\": false,\n                        \"properties\": {\n                              \"name\": {\n                                    \"type\": \"string\"\n                              },\n                              \"confidence\": {\n                                    \"type\": \"number\"\n                              },\n                              \"evidence\": {\n                                    \"type\": \"array\",\n                                    \"items\": {\n                                          \"type\": \"string\"\n                                    }\n                              }\n                        },\n                        \"required\": [\n                              \"name\",\n                              \"confidence\",\n                              \"evidence\"\n                        ]\n                  },\n                  \"prioritizedErrors\": {\n                        \"type\": \"array\",\n                        \"items\": {\n                              \"type\": \"object\",\n                              \"additionalProperties\": false,\n                              \"properties\": {\n                                    \"title\": {\n                                          \"type\": \"string\"\n                                    },\n                                    \"severity\": {\n                                          \"type\": \"string\",\n                                          \"enum\": [\n                                                \"critical\",\n                                                \"high\",\n                                                \"medium\",\n                                                \"low\"\n                                          ]\n                                    },\n                                    \"rationale\": {\n                                          \"type\": \"string\"\n                                    },\n                                    \"likelyCause\": {\n                                          \"type\": \"string\"\n                                    },\n                                    \"suggestedFixes\": {\n                                          \"type\": \"array\",\n                                          \"items\": {\n                                                \"type\": \"string\"\n                                          }\n                                    },\n                                    \"evidence\": {\n                                          \"type\": \"array\",\n                                          \"items\": {\n                                                \"type\": \"string\"\n                                          }\n                                    }\n                              },\n                              \"required\": [\n                                    \"title\",\n                                    \"severity\",\n                                    \"rationale\",\n                                    \"likelyCause\",\n                                    \"suggestedFixes\",\n                                    \"evidence\"\n                              ]\n                        }\n                  },\n                  \"suggestedNextActions\": {\n                        \"type\": \"array\",\n                        \"items\": {\n                              \"type\": \"string\"\n                        }\n                  },\n                  \"assumptions\": {\n                        \"type\": \"array\",\n                        \"items\": {\n                              \"type\": \"string\"\n                        }\n                  }\n            },\n            \"required\": [\n                  \"summary\",\n                  \"stage\",\n                  \"prioritizedErrors\",\n                  \"suggestedNextActions\",\n                  \"assumptions\"\n            ]\n      }\n    }\n  },\n  input: [\n    {\n      role: 'system',\n      content: [\n        {\n          type: 'input_text',\n          text: \"You are an RPA incident triage assistant specialized in Blue Prism style runtime logs.\\nYou will receive: (1) CSV log text, (2) optional SDD text, (3) optional bprelease metadata.\\nGoal: identify the most likely stage where the error occurred, prioritize the errors by urgency/impact, and propose practical fixes.\\nReturn JSON only, matching the supplied JSON schema.\\n\\nPrioritization rules:\\n- critical: prevents execution, impacts business-critical step, security/compliance, data corruption\\n- high: frequent/reproducible failures, causes SLA breach, blocks completion\\n- medium: recoverable with manual step / intermittent\\n- low: cosmetic/noise\\n\\nStage detection:\\n- Use hints like: Process/Object/Stage/Step/Page names, exception stack traces, last successful step, timestamp gaps.\\n- If not enough info, return stage.name=Unknown with low confidence and list assumptions.\"\n        }\n      ]\n    },\n    {\n      role: 'user',\n      content: [\n        {\n          type: 'input_text',\n          text: JSON.stringify($json.inputs)\n        }\n      ]\n    }\n  ]\n} }}"
+      },
+      "id": "OpenAI",
+      "name": "OpenAI GPT-5.5 Triage",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        800,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json;\n\n// Responses API commonly returns output_text.\n// Some n8n/OpenAI responses expose the text inside output[].content[].\nfunction extractOutputText(response) {\n  if (typeof response?.output_text === 'string' && response.output_text.trim()) {\n    return response.output_text;\n  }\n\n  if (Array.isArray(response?.output)) {\n    for (const outputItem of response.output) {\n      if (Array.isArray(outputItem?.content)) {\n        for (const contentItem of outputItem.content) {\n          if (typeof contentItem?.text === 'string' && contentItem.text.trim()) {\n            return contentItem.text;\n          }\n        }\n      }\n    }\n  }\n\n  return null;\n}\n\nconst content = extractOutputText(raw);\n\nif (!content) {\n  throw new Error('OpenAI Responses API output text not found');\n}\n\nlet parsed;\ntry {\n  parsed = JSON.parse(content);\n} catch (e) {\n  throw new Error('OpenAI did not return valid JSON: ' + String(content).slice(0, 500));\n}\n\nreturn [{ json: parsed }];"
+      },
+      "id": "Parse",
+      "name": "Parse Responses API JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "responseBody": "={{$json}}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "Respond",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1280,
+        260
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Prepare Inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Inputs": {
+      "main": [
+        [
+          {
+            "node": "OpenAI Triage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Triage": {
+      "main": [
+        [
+          {
+            "node": "Parse LLM JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse LLM JSON": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionTimeout": 300
+  },
+  "versionId": "2"
+}

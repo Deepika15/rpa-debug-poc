@@ -1,0 +1,34 @@
+# MOCK .bprelease (text manifest for PoC)
+# Note: Real Blue Prism .bprelease is a packaged/binary export.
+# This mock is designed to be parsed locally in n8n for correlation.
+
+releaseName: InvoiceProcessing
+releaseVersion: 1.2.0
+releaseDate: 2026-05-08
+rpaPlatform: BluePrism
+
+changes:
+  - id: CHG-10221
+    type: selector_update
+    area: Finance_Login
+    description: Updated username field selector from 'txtUser' to 'txtUsername'
+  - id: CHG-10234
+    type: timeout_update
+    area: Finance_PostInvoice
+    description: Increased submit confirmation wait from 20s to 35s
+  - id: CHG-10256
+    type: data_validation
+    area: Parse_Invoice
+    description: Added currency code validation against internal list
+
+objects:
+  - name: OBJ_Finance_Login
+    version: 3
+  - name: OBJ_Finance_PostInvoice
+    version: 7
+  - name: OBJ_Invoice_Parse
+    version: 4
+
+notes:
+  - "If Finance UI is slow, E3003 may occur. Check internal latency and confirmation screen."
+  - "If login fails, verify selector mapping and credential rotation."
